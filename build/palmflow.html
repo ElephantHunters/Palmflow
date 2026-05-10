@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Palmflow</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: #000;
+    color: #fff;
+    font-family: 'Syne', sans-serif;
+    overflow: hidden;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  #app {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+  }
+
+  #video {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    object-fit: cover;
+    transform: scaleX(-1);
+    opacity: 0;
+    transition: opacity 0.6s;
+  }
+
+  #overlay-canvas {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    z-index: 10;
+  }
+
+  #ui {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    z-index: 20;
+    pointer-events: none;
+  }
+
+  #header {
+    position: absolute;
+    top: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    text-align: center;
+  }
+
+  #header h1 {
+    font-size: clamp(18px, 3vw, 28px);
+    font-weight: 800;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    background: linear-gradient(90deg, #ff6de1, #a78bfa, #38bdf8, #4ade80);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    filter: drop-shadow(0 0 12px rgba(167,139,250,0.5));
+  }
+
+  #header p {
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    color: rgba(255,255,255,0.4);
+    text-transform: uppercase;
+    margin-top: 4px;
+  }
+
+  #stats {
+    position: absolute;
+    top: 20px;
+    left: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .stat {
+    background: rgba(0,0,0,0.6);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    color: rgba(255,255,255,0.7);
+    backdrop-filter: blur(8px);
+  }
+
+  .stat span {
+    color: #a78bfa;
+    font-weight: 700;
+  }
+
+  #start-screen {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    background: #000;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    gap: 32px;
+  }
+
+  #start-screen h1 {
+    font-size: clamp(32px, 7vw, 72px);
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    text-align: center;
+    line-height: 1.1;
+    background: linear-gradient(135deg, #ff6de1 0%, #a78bfa 40%, #38bdf8 70%, #4ade80 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    filter: drop-shadow(0 0 40px rgba(167,139,250,0.4));
+  }
+
+  #start-screen p {
+    color: rgba(255,255,255,0.5);
+    font-size: 14px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    text-align: center;
+    max-width: 320px;
+    line-height: 1.8;
+  }
+
+  #start-btn {
+    pointer-events: all;
+    cursor: pointer;
+    background: transparent;
+    border: 1px solid rgba(167,139,250,0.6);
+    color: #a78bfa;
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    padding: 16px 40px;
+    border-radius: 4px;
+    transition: all 0.3s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  #start-btn::before {
+    content: '';
+    position: absolute;
+    top: 0; left: -100%;
+    width: 100%; height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(167,139,250,0.2), transparent);
+    transition: left 0.4s;
+  }
+
+  #start-btn:hover::before { left: 100%; }
+  #start-btn:hover {
+    border-color: #a78bfa;
+    color: #fff;
+    box-shadow: 0 0 24px rgba(167,139,250,0.3);
+  }
+
+  #loading {
+    position: absolute;
+    bottom: 32px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 11px;
+    color: rgba(255,255,255,0.3);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+  }
+
+  .dot-anim::after {
+    content: '...';
+    animation: dots 1.5s steps(4, end) infinite;
+  }
+
+  @keyframes dots {
+    0%,20% { content: ''; }
+    40% { content: '.'; }
+    60% { content: '..'; }
+    80%,100% { content: '...'; }
+  }
+
+  #gesture-label {
+    position: absolute;
+    bottom: 30px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 12px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: rgba(255,255,255,0.5);
+    text-align: center;
+    transition: color 0.3s;
+  }
+</style>
+</head>
+<body>
+
+<div id="start-screen">
+  <h1>Palm<br>flow</h1>
+  <p>Weave glowing threads between your palms</p>
+  <button id="start-btn">Enable Camera</button>
+  <div id="loading"></div>
+</div>
+
+<div id="app">
+  <video id="video" playsinline autoplay muted></video>
+  <canvas id="overlay-canvas"></canvas>
+  <div id="ui">
+    <div id="header">
+      <h1>Palmflow</h1>
+      <p>Weave light between your hands</p>
+    </div>
+    <div id="stats">
+      <div class="stat">Hands: <span id="hand-count">0</span></div>
+      <div class="stat">FPS: <span id="fps">0</span></div>
+      <div class="stat">Strings: <span id="string-count">0</span></div>
+    </div>
+    <div id="gesture-label">Raise both hands to begin</div>
+  </div>
+</div>
+
+<!-- Libraries -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.3/p5.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1646424915/hands.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils@0.3.1640029074/camera_utils.js" crossorigin="anonymous"></script>
+
+<script>
+// ─── State ───────────────────────────────────────────────────────────────────
+let hands = null;
+let camera = null;
+let handResults = null;
+let p5Instance = null;
+let lastFrameTime = Date.now();
+let frameCount = 0;
+let fps = 0;
+
+// Colour palette per string
+const PALETTE = [
+  [255, 100, 220],  // magenta
+  [160, 100, 255],  // violet
+  [80,  200, 255],  // cyan
+  [80,  255, 160],  // green
+  [255, 200, 80],   // gold
+  [255, 130, 80],   // orange
+];
+
+// ─── String system ───────────────────────────────────────────────────────────
+// Each string connects one landmark from left hand to one from right hand
+const STRING_PAIRS = [
+  // fingertip-to-fingertip crosses
+  [4,  20],  // thumb ↔ pinky
+  [8,  16],  // index ↔ ring
+  [12, 12],  // middle ↔ middle
+  [16,  8],  // ring  ↔ index
+  [20,  4],  // pinky ↔ thumb
+  // palm web
+  [0,   0],  // wrist ↔ wrist
+  [5,  17],  // index knuckle ↔ pinky knuckle
+];
+
+// ─── Start button ─────────────────────────────────────────────────────────────
+document.getElementById('start-btn').addEventListener('click', async () => {
+  const loading = document.getElementById('loading');
+  loading.innerHTML = '<span class="dot-anim">Loading MediaPipe</span>';
+
+  try {
+    await initMediaPipe();
+    document.getElementById('start-screen').style.opacity = '0';
+    document.getElementById('start-screen').style.transition = 'opacity 0.6s';
+    setTimeout(() => {
+      document.getElementById('start-screen').style.display = 'none';
+      document.getElementById('video').style.opacity = '1';
+    }, 600);
+    initP5();
+  } catch (e) {
+    loading.textContent = 'Camera permission denied. Please allow camera access.';
+    console.error(e);
+  }
+});
+
+// ─── MediaPipe Init ───────────────────────────────────────────────────────────
+async function initMediaPipe() {
+  const videoEl = document.getElementById('video');
+
+  hands = new Hands({
+    locateFile: f => `https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1646424915/${f}`
+  });
+
+  hands.setOptions({
+    maxNumHands: 2,
+    modelComplexity: 1,
+    minDetectionConfidence: 0.7,
+    minTrackingConfidence: 0.6,
+  });
+
+  hands.onResults(results => {
+    handResults = results;
+    frameCount++;
+    const now = Date.now();
+    if (now - lastFrameTime >= 1000) {
+      fps = frameCount;
+      frameCount = 0;
+      lastFrameTime = now;
+      document.getElementById('fps').textContent = fps;
+    }
+    const count = results.multiHandLandmarks ? results.multiHandLandmarks.length : 0;
+    document.getElementById('hand-count').textContent = count;
+    document.getElementById('string-count').textContent = count === 2 ? STRING_PAIRS.length : 0;
+    document.getElementById('gesture-label').textContent =
+      count === 0 ? 'Raise both hands to begin' :
+      count === 1 ? 'Both hands needed for strings' :
+      'Stretch to shape the cradle';
+  });
+
+  camera = new Camera(videoEl, {
+    onFrame: async () => {
+      await hands.send({ image: videoEl });
+    },
+    width: 1280, height: 720,
+    facingMode: 'user',
+  });
+
+  await camera.start();
+}
+
+// ─── p5 sketch ────────────────────────────────────────────────────────────────
+function initP5() {
+  const canvas = document.getElementById('overlay-canvas');
+  const W = () => window.innerWidth;
+  const H = () => window.innerHeight;
+
+  // We drive p5 in instance mode directly onto the existing canvas
+  p5Instance = new p5(sk => {
+    let particles = [];
+
+    sk.setup = () => {
+      let c = sk.createCanvas(W(), H());
+      c.parent('app');
+      // Remove p5 auto-created canvas and use our overlay
+      // Actually position it correctly
+      c.style('position', 'absolute');
+      c.style('top', '0');
+      c.style('left', '0');
+      c.style('z-index', '10');
+      c.style('pointer-events', 'none');
+      sk.colorMode(sk.RGB, 255);
+    };
+
+    sk.windowResized = () => {
+      sk.resizeCanvas(W(), H());
+    };
+
+    // Map normalised MediaPipe coords → canvas pixels (mirrored)
+    function lm2px(lm) {
+      return {
+        x: (1 - lm.x) * sk.width,
+        y: lm.y * sk.height,
+        z: lm.z,
+      };
+    }
+
+    // Draw one glowing string between two points
+    function drawGlowString(x1, y1, x2, y2, col, t) {
+      const [r, g, b] = col;
+
+      // Slight elastic sag using a midpoint offset
+      const dist = sk.dist(x1, y1, x2, y2);
+      const sag = sk.map(dist, 0, sk.width, 0, 40);
+      const mx = (x1 + x2) / 2 + sk.sin(t * 2 + dist * 0.01) * 8;
+      const my = (y1 + y2) / 2 + sag;
+
+      // Outer glow layers
+      for (let i = 4; i >= 1; i--) {
+        sk.noFill();
+        sk.strokeWeight(i * 3);
+        sk.stroke(r, g, b, 18 * (5 - i));
+        sk.beginShape();
+        sk.curveVertex(x1, y1);
+        sk.curveVertex(x1, y1);
+        sk.curveVertex(mx, my);
+        sk.curveVertex(x2, y2);
+        sk.curveVertex(x2, y2);
+        sk.endShape();
+      }
+
+      // Core bright line
+      sk.strokeWeight(1.5);
+      sk.stroke(255, 255, 255, 220);
+      sk.beginShape();
+      sk.curveVertex(x1, y1);
+      sk.curveVertex(x1, y1);
+      sk.curveVertex(mx, my);
+      sk.curveVertex(x2, y2);
+      sk.curveVertex(x2, y2);
+      sk.endShape();
+
+      // Sparkle nodes along the string
+      for (let j = 0; j <= 6; j++) {
+        const frac = j / 6;
+        // Quadratic bezier interpolation
+        const qx = sk.lerp(sk.lerp(x1, mx, frac), sk.lerp(mx, x2, frac), frac);
+        const qy = sk.lerp(sk.lerp(y1, my, frac), sk.lerp(my, y2, frac), frac);
+        const pulse = 2 + sk.sin(t * 3 + j * 0.9) * 1.2;
+
+        sk.noStroke();
+        sk.fill(r, g, b, 180);
+        sk.circle(qx, qy, pulse * 2.5);
+        sk.fill(255, 255, 255, 220);
+        sk.circle(qx, qy, pulse);
+
+        // Occasional particle burst
+        if (sk.random() < 0.03) {
+          particles.push({
+            x: qx, y: qy,
+            vx: sk.random(-2, 2), vy: sk.random(-3, -0.5),
+            life: 1, col,
+          });
+        }
+      }
+    }
+
+    // Draw hand landmark dots
+    function drawHandDots(landmarks, col) {
+      const [r, g, b] = col;
+      for (const lm of landmarks) {
+        const { x, y } = lm2px(lm);
+        sk.noStroke();
+        sk.fill(r, g, b, 80);
+        sk.circle(x, y, 14);
+        sk.fill(255, 255, 255, 160);
+        sk.circle(x, y, 5);
+      }
+    }
+
+    sk.draw = () => {
+      sk.clear();
+
+      const t = sk.millis() * 0.001;
+      const res = handResults;
+      if (!res || !res.multiHandLandmarks) return;
+
+      const lms = res.multiHandLandmarks;
+
+      // Draw landmark dots for each hand
+      if (lms[0]) drawHandDots(lms[0], PALETTE[0]);
+      if (lms[1]) drawHandDots(lms[1], PALETTE[2]);
+
+      // Draw strings between both hands
+      if (lms.length === 2) {
+        const left  = lms[0];
+        const right = lms[1];
+
+        STRING_PAIRS.forEach(([li, ri], idx) => {
+          const p1 = lm2px(left[li]);
+          const p2 = lm2px(right[ri]);
+          drawGlowString(p1.x, p1.y, p2.x, p2.y, PALETTE[idx % PALETTE.length], t + idx * 0.4);
+        });
+      }
+
+      // Update + draw particles
+      sk.noStroke();
+      particles = particles.filter(p => p.life > 0);
+      for (const p of particles) {
+        const [r, g, b] = p.col;
+        sk.fill(r, g, b, p.life * 200);
+        sk.circle(p.x, p.y, p.life * 5);
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.08;
+        p.life -= 0.035;
+      }
+    };
+  });
+}
+
+// ─── Resize ───────────────────────────────────────────────────────────────────
+window.addEventListener('resize', () => {
+  document.getElementById('overlay-canvas').width  = window.innerWidth;
+  document.getElementById('overlay-canvas').height = window.innerHeight;
+});
+</script>
+</body>
+</html>
